@@ -1,0 +1,21 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Training and evaluation outputs
+runs/
+logs/
+outputs/
+results/
+checkpoints/
+*.pth
+*.pt
+!weights/weights.pth
+
+# Local editor files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

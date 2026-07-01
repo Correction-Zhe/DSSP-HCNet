@@ -1,0 +1,8 @@
+cff-version: 1.2.0
+title: "DSSP-HCNet: Dynamic-Scale Stripe-Prior-Guided Hierarchical Column-to-Local Correction for Infrared Image Restoration"
+message: "If you use this code, please cite the associated paper."
+type: software
+authors:
+  - name: "Anonymous"
+year: 2026
+license: MIT
