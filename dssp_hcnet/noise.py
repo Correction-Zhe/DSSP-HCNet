@@ -1,21 +1,16 @@
 """
-noise.py — 条纹噪声生成工具（对比评测用的确定性噪声）
-================================================================
-为公平对比，所有方法使用同一组确定性噪声（固定随机种子）。
+Stripe-noise generation utilities for deterministic comparative evaluation.
 
-提供：
-  - cubic_fpn():            单张立方 FPN 条纹噪声
-  - make_deterministic_noise_coeffs():  固定噪声系数
-  - FixedNoiseGenerator:    数据集包装器，保证每样本固定噪声
+All methods can share the same synthetic noise samples by using a fixed random
+seed. The module provides cubic FPN generation, deterministic noise
+coefficients, and a generator that keeps the noise fixed for each sample.
 """
 
 import numpy as np
 from scipy.ndimage import uniform_filter1d
 
 
-# ═══════════════════════════════════════════════════════════
-#  Cubic FPN noise parameters
-# ═══════════════════════════════════════════════════════════
+# Cubic FPN noise parameters
 
 A0_RANGE = (-0.10,  0.10)
 A1_RANGE = (-0.10,  0.10)
@@ -23,22 +18,24 @@ A2_RANGE = (-0.10,  0.10)
 A3_RANGE = (-0.05,  0.05)
 
 
-# ═══════════════════════════════════════════════════════════
-#  立方 FPN 噪声生成
-# ═══════════════════════════════════════════════════════════
+# Cubic FPN noise generation
 
 def cubic_fpn(V_np, fixed_coeffs=None, a0_range=A0_RANGE, a1_range=A1_RANGE,
               a2_range=A2_RANGE, a3_range=A3_RANGE):
     """
-    生成立方 FPN (Fixed Pattern Noise) 条纹噪声。
+    Generate cubic fixed-pattern stripe noise.
 
     Args:
-        V_np:       (H, W) float32，干净图像，值域 [0,1]
-        fixed_coeffs: None 或长度为 4 的 [a0, a1, a2, a3] 各为 (1, W)
-        a0_range..a3_range: 各系数的均匀分布范围
+        V_np: Clean ``(H, W)`` float32 image with values in ``[0, 1]``.
+        fixed_coeffs: Optional list ``[a0, a1, a2, a3]`` whose entries each
+            have shape ``(1, W)``.
+        a0_range: Uniform sampling range for the zeroth-order coefficient.
+        a1_range: Uniform sampling range for the first-order coefficient.
+        a2_range: Uniform sampling range for the second-order coefficient.
+        a3_range: Uniform sampling range for the third-order coefficient.
 
     Returns:
-        S_np:       (H, W) float32，条纹噪声
+        An ``(H, W)`` float32 stripe-noise image.
     """
     H, W = V_np.shape
 
@@ -57,15 +54,15 @@ def cubic_fpn(V_np, fixed_coeffs=None, a0_range=A0_RANGE, a1_range=A1_RANGE,
 
 def make_deterministic_noise_coeffs(W, split_seed=20260602, local_idx=0):
     """
-    为指定样本生成确定性噪声系数（固定种子 + 局部偏移）。
+    Generate deterministic noise coefficients for a specified sample.
 
     Args:
-        W:           图像宽度（列数）
-        split_seed:  全局划分种子（与训练一致）
-        local_idx:   样本在数据集中的局部索引
+        W: Image width (number of columns).
+        split_seed: Global split seed, shared with training.
+        local_idx: Local sample index in the dataset.
 
     Returns:
-        list of 4 个 (1, W) float32 系数数组
+        A list of four ``(1, W)`` float32 coefficient arrays.
     """
     from numpy.random import default_rng
     rng = default_rng(split_seed * 10000 + local_idx * 7 + 42)
@@ -76,34 +73,32 @@ def make_deterministic_noise_coeffs(W, split_seed=20260602, local_idx=0):
     return [a0, a1, a2, a3]
 
 
-# ═══════════════════════════════════════════════════════════
-#  确定性噪声生成器
-# ═══════════════════════════════════════════════════════════
+# Deterministic noise generator
 
 class FixedNoiseGenerator:
     """
-    对一组干净图像生成固定的 FPN 噪声。
+    Generate fixed FPN samples for a collection of clean images.
 
-    用法：
+    Example:
         fng = FixedNoiseGenerator(seed=20260602)
-        noisy = fng.add_noise(clean_np, idx=0)   # idx 保证每图噪声固定
+        noisy, noise = fng.add_noise(clean_np, idx=0)
     """
     def __init__(self, seed=20260602):
         self.seed = seed
-        self._cache = {}  # idx → coeffs
+        self._cache = {}  # Map each sample index to its coefficients.
 
     def _get_coeffs(self, idx):
         if idx not in self._cache:
-            W = 640  # 默认宽度，调用时根据实际宽度调整
+            W = 640  # Default width; regenerated when the input width differs.
             coeffs = make_deterministic_noise_coeffs(W, self.seed, idx)
             self._cache[idx] = coeffs
         return self._cache[idx]
 
     def add_noise(self, clean_np, idx=0):
-        """为干净图像添加确定性噪声，返回 (noisy, noise)"""
+        """Add deterministic noise and return ``(noisy, noise)``."""
         H, W = clean_np.shape
         coeffs = [c.copy() for c in self._get_coeffs(idx)]
-        # 如果缓存中的 W 与当前不一致，重新生成
+        # Regenerate coefficients when the cached width differs from the input.
         if coeffs[0].shape[1] != W:
             coeffs = make_deterministic_noise_coeffs(W, self.seed, idx)
         noise_np = cubic_fpn(clean_np, fixed_coeffs=coeffs)

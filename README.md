@@ -6,7 +6,15 @@ Official implementation for:
 
 DSSP-HCNet is an infrared image restoration network for stripe-like nonuniformity degradation. The model combines a dynamic-scale stripe prior, row-wise column attention based column correction, and a shallow local residual refinement head in a cascaded restoration framework.
 
+## Architecture
+
+**Overall framework**
+
 ![DSSP-HCNet overview](figs/architecture_overview.jpg)
+
+**Detailed network structure**
+
+![DSSP-HCNet detail](figs/architecture_detail.jpg)
 
 ## Highlights
 
@@ -40,7 +48,7 @@ weights/
 ## Installation
 
 ```bash
-git clone https://github.com/<your-name>/DSSP-HCNet.git
+git clone https://github.com/Correction-Zhe/DSSP-HCNet.git
 cd DSSP-HCNet
 pip install -r requirements.txt
 ```
@@ -83,10 +91,6 @@ Small example images are provided under `datasets/noisy/`, including synthetic G
 ## Checkpoints
 
 The released checkpoint is provided as `weights/weights.pth`. For new checkpoints trained by yourself, keep them in `runs/` or `weights/`; large experiment outputs are ignored by git.
-
-## Architecture Detail
-
-![DSSP-HCNet detail](figs/architecture_detail.jpg)
 
 ## Citation
 

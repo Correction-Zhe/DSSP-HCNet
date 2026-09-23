@@ -1,7 +1,4 @@
-"""
-DeCascadeNet — 损失函数
-（从 utils/loss.py 复制，无外部依赖）
-"""
+"""Training losses for DSSP-HCNet."""
 
 import torch
 import torch.nn as nn
@@ -17,7 +14,7 @@ def charbonnier_loss(pred, target, eps=1e-3):
 
 
 class FPNDenoisingLoss(nn.Module):
-    """FPN 去条纹损失：重建 + 方向梯度 + 条纹一致性"""
+    """Combine reconstruction, directional-gradient, and stripe losses."""
     def __init__(self, dir_weight=0.2, stripe_weight=0.1, char_eps=1e-3):
         super().__init__()
         self.dir_weight = dir_weight

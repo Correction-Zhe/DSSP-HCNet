@@ -1,30 +1,27 @@
 """
-metrics.py — 图像质量评估指标（纯 numpy 实现，无外部依赖）
-================================================================
-提供 PSNR, SSIM, Column MAE, Column RMSE 等评估指标，
-所有函数接受 (H,W) numpy float32 图像，值域 [0,1]。
+Image quality metrics implemented in NumPy without external dependencies.
 
-Used by the lightweight evaluation and training examples.
+This module provides PSNR, SSIM, column MAE, and column RMSE. All functions
+accept ``(H, W)`` NumPy ``float32`` images with values in ``[0, 1]``.
+It is used by the lightweight evaluation and training examples.
 """
 
 import numpy as np
 from math import exp
 
 
-# ═══════════════════════════════════════════════════════════
-#  PSNR
-# ═══════════════════════════════════════════════════════════
+# PSNR
 
 def compute_psnr(clean, restored):
     """
-    计算 PSNR (Peak Signal-to-Noise Ratio)。
+    Compute the peak signal-to-noise ratio (PSNR).
 
     Args:
-        clean:    (H, W) float32，干净图像，值域 [0,1]
-        restored: (H, W) float32，恢复图像，值域 [0,1]
+        clean: Clean ``(H, W)`` float32 image with values in ``[0, 1]``.
+        restored: Restored ``(H, W)`` float32 image with values in ``[0, 1]``.
 
     Returns:
-        psnr: float，单位 dB
+        PSNR value in dB.
     """
     mse = np.mean((clean - restored) ** 2)
     if mse == 0:
@@ -32,19 +29,17 @@ def compute_psnr(clean, restored):
     return 10.0 * np.log10(1.0 / mse)
 
 
-# ═══════════════════════════════════════════════════════════
-#  SSIM (简化版，单尺度)
-# ═══════════════════════════════════════════════════════════
+# SSIM (simplified single-scale implementation)
 
 def _create_gaussian_kernel(size=11, sigma=1.5):
-    """生成 1D 高斯核"""
+    """Create a normalized one-dimensional Gaussian kernel."""
     kernel_1d = np.exp(-np.arange(-(size // 2), size // 2 + 1) ** 2 / (2 * sigma ** 2))
     kernel_1d = kernel_1d / kernel_1d.sum()
     return kernel_1d
 
 
 def _apply_gaussian(x, kernel_1d):
-    """用 1D 高斯核做 2D 分离滤波"""
+    """Apply separable two-dimensional filtering with a 1D Gaussian kernel."""
     r = np.apply_along_axis(lambda v: np.convolve(v, kernel_1d, mode='same'), axis=1, arr=x)
     r = np.apply_along_axis(lambda v: np.convolve(v, kernel_1d, mode='same'), axis=0, arr=r)
     return r
@@ -52,16 +47,17 @@ def _apply_gaussian(x, kernel_1d):
 
 def compute_ssim(clean, restored, K1=0.01, K2=0.03, L=1.0):
     """
-    计算 SSIM (Structural Similarity Index)。
+    Compute the structural similarity index (SSIM).
 
     Args:
-        clean:    (H, W) float32，干净图像
-        restored: (H, W) float32，恢复图像
-        K1, K2:  稳定性常数
-        L:       动态范围（值域 [0,1] 时为 1.0）
+        clean: Clean ``(H, W)`` float32 image.
+        restored: Restored ``(H, W)`` float32 image.
+        K1: Stability constant used by SSIM.
+        K2: Stability constant used by SSIM.
+        L: Dynamic range (``1.0`` for images with values in ``[0, 1]``).
 
     Returns:
-        ssim: float
+        Mean SSIM value.
     """
     C1 = (K1 * L) ** 2
     C2 = (K2 * L) ** 2
@@ -84,49 +80,46 @@ def compute_ssim(clean, restored, K1=0.01, K2=0.03, L=1.0):
     return float(ssim_map.mean())
 
 
-# ═══════════════════════════════════════════════════════════
-#  列级残差统计（Column Residual Metrics）
-# ═══════════════════════════════════════════════════════════
+# Column residual metrics
 
 def compute_column_residual(clean, restored):
     """
-    计算列级残差: col_res = mean_h(restored - clean)  (H 方向均值)
+    Compute the column residual as ``mean_h(restored - clean)``.
 
     Args:
-        clean, restored: (H, W) float32
+        clean: Clean ``(H, W)`` float32 image.
+        restored: Restored ``(H, W)`` float32 image.
 
     Returns:
-        col_res: (W,) — 每列残差
+        A ``(W,)`` array containing the residual for each column.
     """
     return np.mean(restored - clean, axis=0)
 
 
 def compute_column_mae(clean, restored):
-    """列级 MAE（Column Mean Absolute Error）"""
+    """Compute the mean absolute error of the column residual."""
     col_res = compute_column_residual(clean, restored)
     return float(np.mean(np.abs(col_res)))
 
 
 def compute_column_rmse(clean, restored):
-    """列级 RMSE（Column Root Mean Square Error）"""
+    """Compute the root mean square error of the column residual."""
     col_res = compute_column_residual(clean, restored)
     return float(np.sqrt(np.mean(col_res ** 2)))
 
 
-# ═══════════════════════════════════════════════════════════
-#  统一评估函数
-# ═══════════════════════════════════════════════════════════
+# Combined evaluation
 
 def evaluate(clean, restored):
     """
-    对单张图像计算所有指标。
+    Compute all supported metrics for one image pair.
 
     Args:
-        clean:    (H, W) float32
-        restored: (H, W) float32
+        clean: Clean ``(H, W)`` float32 image.
+        restored: Restored ``(H, W)`` float32 image.
 
     Returns:
-        dict: {'psnr': float, 'ssim': float, 'col_mae': float, 'col_rmse': float}
+        A dictionary containing PSNR, SSIM, column MAE, and column RMSE.
     """
     return {
         'psnr':     compute_psnr(clean, restored),
